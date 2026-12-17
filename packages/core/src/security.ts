@@ -54,3 +54,36 @@ export function isValidAttributeName(name: string): boolean {
 export function isValidTagName(name: string): boolean {
   return TAG_NAME.test(name);
 }
+
+/** `on*` in any case: HTML attribute names are case-insensitive, so `ONCLICK` is `onclick`. */
+export function isEventAttribute(name: string): boolean {
+  return /^on/i.test(name);
+}
+
+// Props that write raw HTML into the page and would skip the sanitizer.
+const RAW_HTML_PROPS = new Set(['outerhtml', 'srcdoc']);
+
+/** True for `outerHTML` and `srcdoc`, which parse their value as markup. */
+export function isRawHTMLProperty(name: string): boolean {
+  return RAW_HTML_PROPS.has(name.toLowerCase());
+}
+
+/**
+ * The check shared by the DOM renderer and SSR. Returns why `value` must not
+ * be set for `name`, or null when it is fine.
+ *
+ * Values are checked as the browser will see them: anything that is not
+ * `null`/`undefined`/a boolean is turned into a string first, so an array or
+ * an object with `toString()` (easy to get from JSON) can't slip past.
+ */
+export function attributeViolation(name: string, value: unknown): string | null {
+  if (!isValidAttributeName(name)) return 'invalid attribute name';
+  if (isEventAttribute(name)) {
+    return typeof value === 'function' || value == null ? null : 'event handler that is not a function';
+  }
+  if (isRawHTMLProperty(name)) return 'raw HTML property';
+  if (URL_ATTRIBUTES.has(name.toLowerCase()) && value != null && typeof value !== 'boolean') {
+    if (!isSafeAttributeURL(name, String(value))) return 'dangerous URL';
+  }
+  return null;
+}

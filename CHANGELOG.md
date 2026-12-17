@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.1.3
+
+Security release. Upgrade from any 0.1.x: every fix below is in the browser renderer or SSR, and apps that only pass props written in code are unaffected by the stricter checks.
+
+### XSS fixes
+
+These need props that come from data, as in `<a {...fromApi}>`:
+
+- URL attributes checked only string values. An array (`href: ["javascript:alert(1)"]`, which JSON can produce) or an object with `toString()` reached the page as a `javascript:` URL. Values are now checked as the string the browser sees, on the client and in SSR.
+- An `on*` prop that was not a usable handler could become an inline script attribute: a different case (`ONCLICK`) or a non-function value (an array), on HTML and SVG elements. Such props are now dropped.
+- SSR printed `on*` props whose name was not lowercase (`<div ONCLICK="...">`). It now skips them in any case.
+- A reactive `outerHTML` prop wrote raw HTML, past the sanitizer, and `srcdoc` was only blocked inside `sanitize()`. The renderer and SSR now refuse both.
+
+### Hardening
+
+- `innerHTML`: the sanitized nodes are inserted directly instead of being serialized and parsed again (mutation XSS); `style` is no longer allowed by default (opt in with `allowedAttrs`); `id`/`name` values that clobber globals or `document` properties are dropped.
+- `renderToStringAsync` no longer sends the messages of failed resources to the browser in production (`exposeErrors: true` restores them). New `SerializeOptions` for `serializeData`.
+- Server styles registered during a render stay in that render. Before, every distinct value was kept for the life of the process (unbounded memory, styles shared between requests).
+- CSS class names use a 53-bit hash instead of a 32-bit one, which a chosen style value could collide with. Class names change once; nothing stores them.
+- `vite-plugin-veloz` requires a Vite release with the 2026 dev-server fixes: `^6.4.6 || ^7.3.8 || ^8.3.7`.
+
+### create-veloz
+
+- The `ssr` template server no longer crashes on a malformed URL (`GET /%E0` stopped the process); it answers 400.
+- In development it listens on `localhost` only, so Vite's dev server is not reachable from the network (set `HOST` to change it).
+- It sends `X-Content-Type-Options`, `Referrer-Policy` and `X-Frame-Options`, and `$` sequences in page content are no longer read as replacement patterns.
+- Templates depend on `vite ^8.3.7`.
+
+### Repository
+
+- Releases are published by GitHub Actions with npm Trusted Publishing and provenance; `pnpm release` became `pnpm release:check`.
+- pnpm refuses versions newer than 7 days (`minimumReleaseAge`); overrides pin patched transitive dev dependencies; vitest 4.
+- CI actions are pinned to commit SHAs, the audit covers development dependencies, and Dependabot updates both with a 7-day cooldown.
+
 ## create-veloz 0.1.2
 
 Generated projects are organized by role instead of keeping everything flat in `src/`:

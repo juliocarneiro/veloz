@@ -296,10 +296,11 @@ See [`examples/ssr`](examples/ssr) for a complete dev server.
 ## Security
 
 - Text is always inserted as text (`createTextNode`), never parsed as HTML.
-- `innerHTML` goes through an allowlist sanitizer (with Trusted Types when available).
+- `innerHTML` goes through an allowlist sanitizer (with Trusted Types when available); `outerHTML` and `srcdoc` props are refused.
 - URLs in `href`, `src`, `action`, `formaction`, `srcset`... are checked after the same normalization browsers apply, so `java\tscript:` and similar tricks are blocked. `data:` is allowed only for raster images in `src`.
 - Attribute names that could break out of the tag (spaces, quotes, `=`...) are rejected, on the client and in SSR.
-- String event handlers (`onclick="..."`) are rejected; handlers are functions stored off the DOM.
+- Handlers are functions stored off the DOM; any other `on*` prop (a string, an array, `ONCLICK`) is dropped, and SSR never prints one.
+- No third-party runtime dependencies; releases are published from CI with npm provenance.
 - No `eval`, `new Function` or inline scripts. Server CSS cannot close its `<style>` tag.
 
 Details in [SECURITY.md](SECURITY.md).

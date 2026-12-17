@@ -1,7 +1,7 @@
-import { createRenderEffect, isValidAttributeName, toCSSProperty, toCSSValue } from '@velozjs/core';
+import { createRenderEffect, isEventAttribute, isValidAttributeName, toCSSProperty, toCSSValue } from '@velozjs/core';
 import { validateAttribute } from './security.js';
 import { setEventHandler } from './events.js';
-import { sanitize } from './sanitizer.js';
+import { sanitizeToFragment } from './sanitizer.js';
 
 type Ref<T> = ((el: T) => void) | { current: T | null };
 
@@ -20,7 +20,9 @@ export function applyProp(el: Element, name: string, value: unknown, isSVG = fal
   }
 
   if (name === 'innerHTML') {
-    el.innerHTML = typeof value === 'string' ? sanitize(value) : '';
+    // Sanitized nodes are moved in as they are: no serialize-and-reparse
+    // round trip that could turn safe markup into something else (mXSS).
+    el.replaceChildren(typeof value === 'string' ? sanitizeToFragment(value, el.ownerDocument) : '');
     return;
   }
 
@@ -45,7 +47,14 @@ export function applyProp(el: Element, name: string, value: unknown, isSVG = fal
     return;
   }
 
-  if (!validateAttribute(name, value)) {
+  // Reaching this point with an `on*` name means it is not a usable handler
+  // (wrong case like `ONCLICK`, or a value that is not a function). Never let
+  // it become an attribute: the browser would run it as inline script.
+  const badHandler = isEventAttribute(name);
+  if (badHandler || !validateAttribute(name, value)) {
+    if (badHandler && typeof console !== 'undefined') {
+      console.warn(`[Veloz Security] Blocked "${name}": event handlers are props like onClick={fn}, never attributes.`);
+    }
     // Never leave a previous (safe) value next to a rejected one.
     if (isValidAttributeName(name)) el.removeAttribute(name);
     return;

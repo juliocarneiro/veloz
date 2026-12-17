@@ -1,5 +1,5 @@
-import { createOwner, setCurrentOwner, untrack } from '@velozjs/core';
-import { applyProp, applyReactiveProp, eventNameFromProp } from './attributes.js';
+import { createOwner, setCurrentOwner, isEventAttribute, untrack } from '@velozjs/core';
+import { applyProp, applyReactiveProp } from './attributes.js';
 import { isHydrating, claimElement } from './hydration-state.js';
 import { insertChild, hydrateChild, collectNodes, bindOwner } from './insert.js';
 import type { VelozChild } from './types.js';
@@ -70,7 +70,7 @@ function createHTMLElement(tag: string, props: Record<string, unknown>, children
   const deferred: string[] = [];
   const applyKey = (key: string) => {
     const value = props[key];
-    if (typeof value === 'function' && key !== 'ref' && !eventNameFromProp(key)) {
+    if (typeof value === 'function' && key !== 'ref' && !isEventAttribute(key)) {
       applyReactiveProp(el, key, value as () => unknown, isSVG);
     } else {
       applyProp(el, key, value, isSVG);

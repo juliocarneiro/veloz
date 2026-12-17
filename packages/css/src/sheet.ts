@@ -1,7 +1,11 @@
 const inserted = new Set<string>();
-// Server: every style ever registered. Module-level `css` calls run once per
-// process, so every render needs the full set; this map is the source of truth.
+// Server: styles registered outside a render (module-level `css` calls, which
+// run once per process). Every render needs them, so they are kept.
 const serverStyleMap = new Map<string, string>();
+// Server: styles registered while a render runs (css props, dynamic styled()
+// values). They belong to that render only: keeping them would grow memory
+// with every distinct value and hand one request's styles to the next.
+let renderStyles: Map<string, string> | null = null;
 let sheet: CSSStyleSheet | null = null;
 let fallbackEl: HTMLStyleElement | null = null;
 let ssrHydrated = false;
@@ -63,8 +67,12 @@ export function splitRules(cssText: string): string[] {
 
 export function insertCSS(id: string, cssText: string): void {
   if (isServer()) {
-    if (!serverStyleMap.has(id)) serverStyleMap.set(id, cssText);
-    inserted.add(id);
+    if (serverStyleMap.has(id)) return;
+    if (renderStyles) {
+      if (!renderStyles.has(id)) renderStyles.set(id, cssText);
+    } else {
+      serverStyleMap.set(id, cssText);
+    }
     return;
   }
 
@@ -89,7 +97,25 @@ export function insertCSS(id: string, cssText: string): void {
 }
 
 export function hasStyle(id: string): boolean {
+  if (isServer()) return serverStyleMap.has(id) || (renderStyles?.has(id) ?? false);
   return inserted.has(id);
+}
+
+/**
+ * Runs `fn` (a synchronous server render) and returns the styles it
+ * registered besides the permanent ones. Nested renders also pass their
+ * styles to the render around them.
+ */
+export function collectSSRStyles<T>(fn: () => T): { result: T; styles: Map<string, string> } {
+  const outer = renderStyles;
+  const styles = new Map<string, string>();
+  renderStyles = styles;
+  try {
+    return { result: fn(), styles };
+  } finally {
+    renderStyles = outer;
+    if (outer) for (const [id, text] of styles) if (!outer.has(id)) outer.set(id, text);
+  }
 }
 
 export function clearStyles(): void {
@@ -99,13 +125,14 @@ export function clearStyles(): void {
 }
 
 /**
- * Every style registered on the server, ready for `<style data-veloz-css>`.
- * `</style` is escaped so a value can never close the tag.
+ * The permanent server styles plus `extra` (one render's styles, from
+ * `collectSSRStyles`), ready for `<style data-veloz-css>`. `</style` is
+ * escaped so a value can never close the tag.
  */
-export function getSSRStyles(): string {
-  return Array.from(serverStyleMap.values())
-    .join('\n')
-    .replace(/<\/(style)/gi, '<\\/$1');
+export function getSSRStyles(extra?: Map<string, string>): string {
+  const parts = Array.from(serverStyleMap.values());
+  if (extra) for (const [id, text] of extra) if (!serverStyleMap.has(id)) parts.push(text);
+  return parts.join('\n').replace(/<\/(style)/gi, '<\\/$1');
 }
 
 /** Kept for compatibility: styles persist across renders (see getSSRStyles). */

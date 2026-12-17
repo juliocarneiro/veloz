@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-veloz",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Vite plugin for Veloz: JSX setup and SSR module resolution.",
   "keywords": [
     "vite",
@@ -31,10 +31,10 @@
     "clean": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\""
   },
   "peerDependencies": {
-    "vite": ">=5.0.0"
+    "vite": "^6.4.6 || ^7.3.8 || ^8.3.7"
   },
   "devDependencies": {
-    "vite": "^7.0.0"
+    "vite": "^7.3.8"
   },
   "engines": {
     "node": ">=20"

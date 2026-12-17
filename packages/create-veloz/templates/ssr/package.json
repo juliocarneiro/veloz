@@ -14,7 +14,7 @@
   },
   "devDependencies": {
     "typescript": "^5.9.0",
-    "vite": "^8.0.0",
+    "vite": "^8.3.7",
     "vite-plugin-veloz": "__VELOZ_VERSION__"
   }
 }

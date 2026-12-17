@@ -1,4 +1,4 @@
-import { URL_ATTRIBUTES, isSafeAttributeURL, isSafeURL, isValidAttributeName } from '@velozjs/core';
+import { attributeViolation, isSafeURL } from '@velozjs/core';
 
 function warn(message: string): void {
   if (typeof console !== 'undefined') console.warn(`[Veloz Security] ${message}`);
@@ -6,23 +6,11 @@ function warn(message: string): void {
 
 /** Returns false (and warns) for attributes that must not be set as given. */
 export function validateAttribute(name: string, value: unknown): boolean {
-  if (!isValidAttributeName(name)) {
-    warn(`Blocked invalid attribute name "${name}".`);
+  const violation = attributeViolation(name, value);
+  if (violation) {
+    warn(`Blocked "${name}": ${violation}.`);
     return false;
   }
-
-  if (/^on/i.test(name) && typeof value === 'string') {
-    warn(`Blocked string event handler "${name}". Use a function instead.`);
-    return false;
-  }
-
-  if (URL_ATTRIBUTES.has(name.toLowerCase()) && typeof value === 'string') {
-    if (!isSafeAttributeURL(name, value)) {
-      warn(`Blocked dangerous URL in "${name}".`);
-      return false;
-    }
-  }
-
   return true;
 }
 

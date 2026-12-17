@@ -14,8 +14,11 @@ const DEFAULT_ALLOWED_TAGS = new Set([
   'header', 'footer', 'main', 'aside',
 ]);
 
+// `style` is not allowed by default: untrusted CSS can draw a fake login box
+// over the page (`position:fixed`) or load tracking URLs. Opt in with
+// `allowedAttrs` when the HTML comes from a source you trust.
 const DEFAULT_ALLOWED_ATTRS = new Set([
-  'alt', 'class', 'href', 'id', 'src', 'style', 'title', 'width', 'height',
+  'alt', 'class', 'href', 'id', 'src', 'title', 'width', 'height',
   'target', 'rel', 'type', 'value', 'placeholder', 'name', 'for',
   'colspan', 'rowspan', 'lang', 'dir', 'role', 'tabindex',
   'aria-label', 'aria-labelledby', 'aria-describedby', 'aria-hidden',
@@ -41,10 +44,7 @@ function getTrustedTypesPolicy(): unknown {
   return velozPolicy;
 }
 
-export function sanitize(
-  html: string,
-  options?: SanitizeOptions
-): string {
+function sanitizedBody(html: string, options?: SanitizeOptions): HTMLElement {
   const allowedTags = options?.allowedTags ?? DEFAULT_ALLOWED_TAGS;
   const allowedAttrs = options?.allowedAttrs ?? DEFAULT_ALLOWED_ATTRS;
 
@@ -53,8 +53,26 @@ export function sanitize(
   const body = doc.body;
 
   walkAndSanitize(body, allowedTags, allowedAttrs);
+  return body;
+}
 
-  const result = body.innerHTML;
+/**
+ * Sanitizes `html` and returns the resulting nodes, ready to insert into
+ * `doc`. Inserting nodes instead of a string avoids parsing the markup a
+ * second time, where it could be read differently (mutation XSS).
+ */
+export function sanitizeToFragment(html: string, doc: Document = document, options?: SanitizeOptions): DocumentFragment {
+  const body = sanitizedBody(html, options);
+  const fragment = doc.createDocumentFragment();
+  for (const node of Array.from(body.childNodes)) fragment.appendChild(doc.importNode(node, true));
+  return fragment;
+}
+
+export function sanitize(
+  html: string,
+  options?: SanitizeOptions
+): string {
+  const result = sanitizedBody(html, options).innerHTML;
 
   const policy = getTrustedTypesPolicy() as any;
   if (policy) {
@@ -62,6 +80,18 @@ export function sanitize(
   }
 
   return result;
+}
+
+/**
+ * `<img name="cookie">` or `<a id="__veloz_data">` would shadow globals and
+ * document properties that scripts read (DOM clobbering). Drop ids and names
+ * that collide with one.
+ */
+function isClobbering(value: string): boolean {
+  if (value.startsWith('__')) return true;
+  if (typeof document !== 'undefined' && value in document) return true;
+  if (typeof window !== 'undefined' && value in window) return true;
+  return typeof HTMLFormElement !== 'undefined' && value in HTMLFormElement.prototype;
 }
 
 function walkAndSanitize(
@@ -97,6 +127,11 @@ function walkAndSanitize(
 
         if (URL_ATTRIBUTES.has(name) && !isSafeAttributeURL(name, attr.value)) {
           el.setAttribute(attr.name, 'about:blank');
+          continue;
+        }
+
+        if ((name === 'id' || name === 'name') && isClobbering(attr.value)) {
+          el.removeAttribute(attr.name);
         }
       }
 

@@ -34,6 +34,9 @@ export {
   isSafeAttributeURL,
   isValidAttributeName,
   isValidTagName,
+  isEventAttribute,
+  isRawHTMLProperty,
+  attributeViolation,
 } from './security.js';
 export type { SafeURLOptions } from './security.js';
 export {
