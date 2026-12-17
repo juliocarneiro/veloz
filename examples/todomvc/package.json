@@ -14,8 +14,8 @@
     "@velozjs/css": "workspace:^"
   },
   "devDependencies": {
-    "vite": "^7.3.8",
+    "vite": "^8.4.2",
     "vite-plugin-veloz": "workspace:^",
-    "typescript": "^5.7.0"
+    "typescript": "^7.0.2"
   }
 }
