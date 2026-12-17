@@ -49,7 +49,7 @@ Run an example with `pnpm --dir examples/todomvc dev` or `pnpm --dir examples/ss
 
 ## Releasing (maintainers)
 
-Packages are published by CI, never from a laptop: `.github/workflows/release.yml` uses npm Trusted Publishing (OIDC), so no npm token exists to be stolen, and each package gets a provenance attestation.
+Packages are published by CI, never from a laptop: `.github/workflows/publish.yml` uses npm Trusted Publishing (OIDC), so no npm token exists to be stolen, and each package gets a provenance attestation.
 
 1. Bump `version` in every `packages/*/package.json` and add the `CHANGELOG.md` entry.
 2. `pnpm release:check` (typecheck, test, build, production audit).

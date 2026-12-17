@@ -1,4 +1,4 @@
-name: Release
+name: Publish to npm
 
 # Publishes to npm from CI with Trusted Publishing (OIDC): no npm token is
 # stored anywhere, and every package gets a provenance attestation that ties
@@ -6,11 +6,13 @@ name: Release
 #
 # One-time setup on npmjs.com, for each package (@velozjs/core, dom, css,
 # ssr, vite-plugin-veloz, create-veloz): Settings → Trusted Publisher →
-# GitHub Actions, repository juliocarneiro/veloz, workflow release.yml,
-# environment npm.
+# GitHub Actions, repository juliocarneiro/veloz, workflow publish.yml,
+# environment npm (the environment field may also be left empty).
 on:
   push:
     tags: ['v*']
+  # Re-run a publish from the Actions tab (e.g. after fixing the npm setup).
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -32,6 +34,9 @@ jobs:
           node-version: 24 # ships npm 11, which supports Trusted Publishing
           registry-url: https://registry.npmjs.org
           cache: pnpm
+      # Trusted Publishing needs npm 11.5.1 or newer. Exact version, older
+      # than the 7-day quarantine used for every other dependency.
+      - run: npm install -g npm@11.21.3
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
       - run: pnpm test
@@ -41,11 +46,15 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/pack"
-          for dir in packages/*/; do
+          # Dependencies first, so a run that stops halfway never leaves a
+          # package on npm that points at a version not published yet.
+          # Versions already on npm are skipped: just run it again.
+          for pkg in core dom css ssr vite-plugin create-veloz; do
+            dir="packages/$pkg/"
             name=$(node -p "require('./${dir}package.json').name")
             version=$(node -p "require('./${dir}package.json').version")
             if npm view "$name@$version" version >/dev/null 2>&1; then
-              echo "$name@$version is already on npm, skipping"
+              echo "::notice::$name@$version is already on npm, skipping"
               continue
             fi
             # pnpm pack turns workspace:^ ranges into real versions.
