@@ -1,13 +1,10 @@
-import { URL_ATTRIBUTES, isSafeAttributeURL, isSafeURL, isValidAttributeName } from '@velozjs/core';
+import { attributeViolation, isSafeURL } from '@velozjs/core';
 
 // Same checks as @velozjs/dom, so code that calls them also runs on the server.
 
 /** Returns false for attributes that must not be set as given. */
 export function validateAttribute(name: string, value: unknown): boolean {
-  if (!isValidAttributeName(name)) return false;
-  if (/^on/i.test(name) && typeof value === 'string') return false;
-  if (URL_ATTRIBUTES.has(name.toLowerCase()) && typeof value === 'string' && !isSafeAttributeURL(name, value)) return false;
-  return true;
+  return attributeViolation(name, value) === null;
 }
 
 /** Returns the URL trimmed, or `about:blank` if it could run script. */

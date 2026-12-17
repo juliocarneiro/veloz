@@ -1,11 +1,21 @@
 // Dev: Vite renders each request with hot reload. Prod (--prod): serves the build.
 import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import http from 'node:http';
-import { extname, join, normalize } from 'node:path';
+import { extname, join, normalize, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const prod = process.argv.includes('--prod');
 const port = Number(process.env.PORT) || 3000;
+// The dev server (Vite) can read project files: keep it on this machine.
+// Set HOST=0.0.0.0 to reach it from your network on purpose.
+const host = process.env.HOST || (prod ? '0.0.0.0' : 'localhost');
+
+// Sent with every response.
+const SECURITY_HEADERS = {
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'X-Frame-Options': 'SAMEORIGIN',
+};
 const root = fileURLToPath(new URL('..', import.meta.url));
 
 const TYPES = {
@@ -28,9 +38,20 @@ if (prod) {
 
 // Files from dist/client. Hashed assets are cached for a year.
 function serveStatic(req, res) {
-  const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^([/\\])+/, '');
-  const file = join(root, 'dist/client', path);
-  if (!file.startsWith(join(root, 'dist/client')) || !existsSync(file) || !statSync(file).isFile()) return false;
+  let pathname;
+  try {
+    pathname = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  } catch {
+    // Malformed escape like /%E0: answer 400 instead of crashing the process.
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request');
+    return true;
+  }
+  if (pathname.includes('\0')) return false;
+  const path = normalize(pathname).replace(/^([/\\])+/, '');
+  const clientDir = join(root, 'dist/client');
+  const file = join(clientDir, path);
+  if (!file.startsWith(clientDir + sep) || !existsSync(file) || !statSync(file).isFile()) return false;
   if (path === 'index.html') return false;
   res.writeHead(200, {
     'Content-Type': TYPES[extname(file)] ?? 'application/octet-stream',
@@ -53,7 +74,8 @@ async function renderPage(req, res) {
     const head = page.css ? `<style data-veloz-css>${page.css}</style>` : '';
     res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
     // The data script must come before the client entry, which hydrates with it.
-    res.end(html.replace('<!--ssr-head-->', head).replace('<!--ssr-outlet-->', page.html + page.script));
+    // Function replacements: a string one would read "$&" or "$'" in the page as patterns.
+    res.end(html.replace('<!--ssr-head-->', () => head).replace('<!--ssr-outlet-->', () => page.html + page.script));
   } catch (err) {
     vite?.ssrFixStacktrace(err);
     console.error(err);
@@ -64,10 +86,11 @@ async function renderPage(req, res) {
 
 http
   .createServer((req, res) => {
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     if (prod) {
       if (!serveStatic(req, res)) renderPage(req, res);
     } else {
       vite.middlewares(req, res, () => renderPage(req, res));
     }
   })
-  .listen(port, () => console.log(`${prod ? 'Server' : 'Dev server'} running at http://localhost:${port}`));
+  .listen(port, host, () => console.log(`${prod ? 'Server' : 'Dev server'} running at http://localhost:${port}`));

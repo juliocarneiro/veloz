@@ -6,7 +6,7 @@ import { jsx } from './jsx-runtime.js';
 setElementFactory((tag, props) => jsx(tag, props));
 
 export { renderToString, renderToStringAsync, serializeData } from './render-to-string.js';
-export type { SSRResult, AsyncSSRResult, AsyncRenderOptions } from './render-to-string.js';
+export type { SSRResult, AsyncSSRResult, AsyncRenderOptions, SerializeOptions } from './render-to-string.js';
 export { renderToStream } from './render-to-stream.js';
 export { escapeHTML, escapeAttr } from './escape.js';
 export { resetHydrationCounter } from './hydration.js';

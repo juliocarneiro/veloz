@@ -33,11 +33,12 @@ async function start() {
         ? `<style data-veloz-css>${appCss}</style>`
         : '';
 
+      // Function replacements: a string one would read "$&" in the page as a pattern.
       const finalHtml = template
-        .replace('<!--ssr-css-->', cssTag)
-        .replace('<!--ssr-outlet-->', appHtml);
+        .replace('<!--ssr-css-->', () => cssTag)
+        .replace('<!--ssr-outlet-->', () => appHtml);
 
-      res.writeHead(200, { 'Content-Type': 'text/html' });
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'X-Content-Type-Options': 'nosniff' });
       res.end(finalHtml);
     } catch (e) {
       vite.ssrFixStacktrace(e);
@@ -47,7 +48,8 @@ async function start() {
     }
   });
 
-  app.listen(3000, () => {
+  // Vite's dev server can read project files: keep it on this machine.
+  app.listen(3000, 'localhost', () => {
     console.log('Veloz.js - SSR dev server running at http://localhost:3000');
   });
 }

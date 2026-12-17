@@ -49,11 +49,20 @@ Run an example with `pnpm --dir examples/todomvc dev` or `pnpm --dir examples/ss
 
 ## Releasing (maintainers)
 
-```bash
-pnpm release   # typecheck, test, build, then pnpm publish for every package
-```
+Packages are published by CI, never from a laptop: `.github/workflows/publish.yml` uses npm Trusted Publishing (OIDC), so no npm token exists to be stolen, and each package gets a provenance attestation.
 
-Use `pnpm publish` (not `npm publish`): it replaces the `workspace:^` ranges with real versions.
+1. Bump `version` in every `packages/*/package.json` and add the `CHANGELOG.md` entry.
+2. `pnpm release:check` (typecheck, test, build, production audit).
+3. Merge to `main`, then tag and push: `git tag v0.1.3 && git push origin v0.1.3`.
+
+The workflow publishes every package whose version is not on npm yet. It packs with `pnpm pack`, which replaces the `workspace:^` ranges with real versions.
+
+### Supply chain
+
+- `pnpm-workspace.yaml` sets `minimumReleaseAge` (7 days): a version newer than that is never installed. Hijacked releases are usually pulled within hours.
+- Only packages listed in `onlyBuiltDependencies` may run install scripts.
+- GitHub Actions are pinned to commit SHAs; Dependabot updates them with the same 7-day cooldown.
+- The published packages have no third-party runtime dependencies. Keep it that way.
 
 ## License
 

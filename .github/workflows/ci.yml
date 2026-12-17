@@ -9,6 +9,9 @@ on:
 permissions:
   contents: read
 
+# Third-party actions are pinned to a full commit SHA: a tag like @v4 can be
+# moved to other code by whoever controls the action. Dependabot keeps the
+# SHAs current (see .github/dependabot.yml).
 jobs:
   test:
     name: Test (Node ${{ matrix.node-version }})
@@ -17,9 +20,11 @@ jobs:
       matrix:
         node-version: [22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4 # version from package.json "packageManager"
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0, version from package.json "packageManager"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: ${{ matrix.node-version }}
           cache: pnpm
@@ -32,11 +37,17 @@ jobs:
     name: Dependency audit
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm audit --audit-level=high --prod
+      # What users install: no known vulnerability at all.
+      - run: pnpm audit --prod
+      # Build and test tools run on developer machines and in CI, where a
+      # compromise can steal tokens: fail from moderate up.
+      - run: pnpm audit --audit-level=moderate

@@ -8,7 +8,7 @@ import {
   setResourcePendingHandler,
   type ResourceEntry,
 } from '@velozjs/core';
-import { getSSRStyles } from '@velozjs/css';
+import { collectSSRStyles, getSSRStyles } from '@velozjs/css';
 import { resetHydrationCounter, restoreHydrationCounter } from './hydration.js';
 import { renderChildren } from './jsx-runtime.js';
 
@@ -36,6 +36,26 @@ export interface AsyncRenderOptions {
   timeout?: number;
   /** CSP nonce for the data script. */
   nonce?: string;
+  /**
+   * Send the message of resources that failed to the browser. Server errors
+   * can carry internal details (hosts, SQL, file paths), so by default the
+   * message is only sent when `NODE_ENV` is not `production`; otherwise the
+   * client gets a generic one. Throw errors meant for users and set this to
+   * `true` to show them.
+   */
+  exposeErrors?: boolean;
+}
+
+export interface SerializeOptions {
+  /** See {@link AsyncRenderOptions.exposeErrors}. */
+  exposeErrors?: boolean;
+}
+
+const GENERIC_ERROR = 'Failed to load data.';
+
+function isProduction(): boolean {
+  const g = globalThis as { process?: { env?: Record<string, string | undefined> } };
+  return g.process?.env?.NODE_ENV === 'production';
 }
 
 /**
@@ -43,13 +63,14 @@ export interface AsyncRenderOptions {
  * render nested inside another (e.g. an island rendered as its own root)
  * leaves the outer one intact.
  */
-function renderPass(fn: () => unknown): string {
+function renderPass(fn: () => unknown): { html: string; css: string } {
   const hydrationKey = resetHydrationCounter();
   const resourceKey = resetResourceKeys();
   const owner = createOwner();
   const prev = setCurrentOwner(owner);
   try {
-    return renderChildren(fn());
+    const { result, styles } = collectSSRStyles(() => renderChildren(fn()));
+    return { html: result, css: getSSRStyles(styles) };
   } finally {
     setCurrentOwner(prev);
     disposeOwner(owner);
@@ -64,8 +85,7 @@ function renderPass(fn: () => unknown): string {
  * wait for them.
  */
 export function renderToString(fn: () => unknown): SSRResult {
-  const html = renderPass(fn);
-  return { html, css: getSSRStyles() };
+  return renderPass(fn);
 }
 
 /**
@@ -96,15 +116,16 @@ export async function renderToStringAsync(fn: () => unknown, options: AsyncRende
     });
 
     let html: string;
+    let css: string;
     try {
-      html = renderPass(fn);
+      ({ html, css } = renderPass(fn));
     } finally {
       setResourcePendingHandler(null);
       setResourceData(null);
     }
 
     if (pending.length === 0 || pass >= maxPasses) {
-      return { html, css: getSSRStyles(), data, script: dataScript(data, options.nonce) };
+      return { html, css, data, script: dataScript(data, options) };
     }
     await withDeadline(Promise.all(pending), deadline);
   }
@@ -132,12 +153,13 @@ function withDeadline<T>(promise: Promise<T>, deadline: number): Promise<T> {
 const LINE_SEPARATORS = new RegExp('[' + String.fromCharCode(0x2028, 0x2029) + ']', 'g');
 
 /** JSON that is safe inside a `<script>` element. */
-export function serializeData(data: Record<string, ResourceEntry>): string {
+export function serializeData(data: Record<string, ResourceEntry>, options: SerializeOptions = {}): string {
+  const expose = options.exposeErrors ?? !isProduction();
   const plain: Record<string, ResourceEntry> = {};
   for (const [key, entry] of Object.entries(data)) {
     plain[key] =
       'e' in entry
-        ? { e: { message: entry.e instanceof Error ? entry.e.message : String(entry.e) } }
+        ? { e: { message: expose ? (entry.e instanceof Error ? entry.e.message : String(entry.e)) : GENERIC_ERROR } }
         : entry;
   }
   return JSON.stringify(plain)
@@ -147,8 +169,9 @@ export function serializeData(data: Record<string, ResourceEntry>): string {
     .replace(LINE_SEPARATORS, (c) => '\\u' + c.charCodeAt(0).toString(16));
 }
 
-function dataScript(data: Record<string, ResourceEntry>, nonce?: string): string {
+function dataScript(data: Record<string, ResourceEntry>, options: AsyncRenderOptions): string {
   if (Object.keys(data).length === 0) return '';
-  const attr = nonce ? ` nonce="${nonce.replace(/"/g, '&quot;')}"` : '';
-  return `<script${attr}>window.__veloz_data=${serializeData(data)}</script>`;
+  const { nonce } = options;
+  const attr = nonce ? ` nonce="${nonce.replace(/[&"<>]/g, (c) => `&#${c.charCodeAt(0)};`)}"` : '';
+  return `<script${attr}>window.__veloz_data=${serializeData(data, options)}</script>`;
 }

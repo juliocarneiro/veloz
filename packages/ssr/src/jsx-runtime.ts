@@ -4,9 +4,8 @@ import {
   runWithOwner,
   untrack,
   type Owner,
-  URL_ATTRIBUTES,
-  isSafeAttributeURL,
-  isValidAttributeName,
+  attributeViolation,
+  isEventAttribute,
   isValidTagName,
   toCSSProperty,
   toCSSValue,
@@ -105,7 +104,8 @@ function renderElement(tag: string, props: Record<string, unknown>): string {
 
   for (const key of Object.keys(props)) {
     if (key === 'children' || key === 'css' || key === 'ref' || key === 'key') continue;
-    if (key.length > 2 && key.startsWith('on')) continue; // event handlers are client-only
+    // Event handlers are client-only. Any case: `ONCLICK` is `onclick` in HTML.
+    if (isEventAttribute(key)) continue;
 
     const raw = props[key];
     const value = typeof raw === 'function' ? (raw as () => unknown)() : raw;
@@ -143,10 +143,10 @@ function renderElement(tag: string, props: Record<string, unknown>): string {
     }
 
     const name = ATTRIBUTE_ALIASES[key] ?? key;
-    if (!isValidAttributeName(name)) continue;
     const isAria = name.startsWith('aria-');
     if (value == null || (value === false && !isAria)) continue;
-    if (URL_ATTRIBUTES.has(name.toLowerCase()) && !isSafeAttributeURL(name, String(value))) continue;
+    // Same rules as the browser: valid name, no outerHTML/srcdoc, safe URLs.
+    if (attributeViolation(name, value)) continue;
 
     html += value === true && !isAria ? ` ${name}` : ` ${name}="${escapeAttr(String(value))}"`;
   }

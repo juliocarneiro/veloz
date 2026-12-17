@@ -1,0 +1,22 @@
+version: 2
+updates:
+  # Security fixes still open right away; routine bumps wait for a version to
+  # be 7 days old, like pnpm's minimumReleaseAge, so a hijacked release is
+  # usually pulled before it is proposed here.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    open-pull-requests-limit: 5
+    groups:
+      dev-tools:
+        dependency-type: development
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

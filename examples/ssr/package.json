@@ -16,7 +16,7 @@
     "@velozjs/ssr": "workspace:^"
   },
   "devDependencies": {
-    "vite": "^7.0.0",
+    "vite": "^7.3.8",
     "vite-plugin-veloz": "workspace:^",
     "typescript": "^5.7.0"
   }
