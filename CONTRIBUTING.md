@@ -54,6 +54,8 @@ Packages are published by CI, never from a laptop: `.github/workflows/publish.ym
 1. Bump `version` in every `packages/*/package.json` and add the `CHANGELOG.md` entry.
 2. `pnpm release:check` (typecheck, test, build, production audit).
 3. Merge to `main`, then tag and push: `git tag v0.1.3 && git push origin v0.1.3`.
+4. Approve the `npm` environment in the run (Actions tab): publishing waits for it. Only admins can create `v*` tags.
+5. Create the GitHub Release from the tag with the changelog entry.
 
 The workflow publishes every package whose version is not on npm yet. It packs with `pnpm pack`, which replaces the `workspace:^` ranges with real versions.
 
@@ -62,6 +64,7 @@ The workflow publishes every package whose version is not on npm yet. It packs w
 - `pnpm-workspace.yaml` sets `minimumReleaseAge` (7 days): a version newer than that is never installed. Hijacked releases are usually pulled within hours.
 - Only packages listed in `onlyBuiltDependencies` may run install scripts.
 - GitHub Actions are pinned to commit SHAs; Dependabot updates them with the same 7-day cooldown.
+- Building needs Node 22.18 or newer (tsup 9); the published packages still run on Node 20.
 - The published packages have no third-party runtime dependencies. Keep it that way.
 
 ## License

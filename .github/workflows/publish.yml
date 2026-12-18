@@ -8,6 +8,10 @@ name: Publish to npm
 # ssr, vite-plugin-veloz, create-veloz): Settings → Trusted Publisher →
 # GitHub Actions, repository juliocarneiro/veloz, workflow publish.yml,
 # environment npm (the environment field may also be left empty).
+#
+# The npm environment only accepts v* tags and waits for the maintainer's
+# approval in the Actions tab; a ruleset lets only admins create, move or
+# delete v* tags. A leaked write token alone can't publish.
 on:
   push:
     tags: ['v*']
