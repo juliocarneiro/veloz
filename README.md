@@ -64,7 +64,7 @@ export default defineConfig({ plugins: [veloz()] });
 { "jsx": "react-jsx", "jsxImportSource": "@velozjs/dom" }
 ```
 
-Requirements: Node 20+, Vite 5 or newer (Vite 8 included), TypeScript 5.1+ if you use TypeScript.
+Requirements: Node 20+, Vite 6.4.6+, 7.3.8+ or 8.3.7+, TypeScript 5.1+ if you use TypeScript.
 
 ```tsx
 // src/main.tsx
@@ -251,8 +251,8 @@ export function render(url: string) {
 // server: put the result in your HTML shell
 const { html, css } = render(req.url);
 res.end(template
-  .replace('<!--ssr-css-->', `<style data-veloz-css>${css}</style>`)
-  .replace('<!--ssr-outlet-->', html));
+  .replace('<!--ssr-css-->', () => `<style data-veloz-css>${css}</style>`)
+  .replace('<!--ssr-outlet-->', () => html));
 ```
 
 ```tsx
@@ -273,8 +273,8 @@ import { renderToStringAsync } from '@velozjs/ssr';
 
 const { html, css, script } = await renderToStringAsync(() => <App url={req.url} />, { timeout: 5000 });
 res.end(template
-  .replace('<!--ssr-css-->', `<style data-veloz-css>${css}</style>`)
-  .replace('<!--ssr-outlet-->', html + script)); // the script must run before your client entry
+  .replace('<!--ssr-css-->', () => `<style data-veloz-css>${css}</style>`)
+  .replace('<!--ssr-outlet-->', () => html + script)); // the script must run before your client entry
 ```
 
 It renders, waits for the pending fetches, and renders again with their values (repeating when one request depends on another). `script` hands the values to `hydrate()`, which starts every resource from them instead of fetching. Values must be JSON-serializable; failed loads are sent as their error message. Options: `timeout` (ms), `maxPasses` (default 10) and `nonce` for a CSP.
