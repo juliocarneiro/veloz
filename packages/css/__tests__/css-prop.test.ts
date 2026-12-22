@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { processCssProp } from '../src/css-prop';
 import { clearStyles, hasStyle } from '../src/sheet';
+import { pageCSS } from './page-css';
 
 describe('processCssProp', () => {
   beforeEach(() => {
@@ -20,8 +21,7 @@ describe('processCssProp', () => {
 
   it('converts camelCase to kebab-case', () => {
     const className = processCssProp({ backgroundColor: 'blue' });
-    const styleEl = document.querySelector('style[data-veloz-css]');
-    expect(styleEl!.textContent).toContain('background-color:blue');
+    expect(pageCSS()).toContain('background-color:blue');
   });
 
   it('handles nested pseudo-selectors', () => {
@@ -29,8 +29,7 @@ describe('processCssProp', () => {
       color: 'red',
       '&:hover': { color: 'blue' },
     });
-    const styleEl = document.querySelector('style[data-veloz-css]');
-    expect(styleEl!.textContent).toContain(`.${className}`);
+    expect(pageCSS()).toContain(`.${className}`);
   });
 
   it('deduplicates identical objects', () => {

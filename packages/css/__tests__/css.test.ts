@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { css } from '../src/css';
 import { clearStyles, hasStyle } from '../src/sheet';
+import { pageCSS } from './page-css';
 
 describe('css tagged template', () => {
   beforeEach(() => {
@@ -23,9 +24,8 @@ describe('css tagged template', () => {
       color: red;
       font-size: 16px;
     `;
-    const styleEl = document.querySelector('style[data-veloz-css]');
-    expect(styleEl!.textContent).toContain(`.${className}`);
-    expect(styleEl!.textContent).toContain('color: red');
+    expect(pageCSS()).toContain(`.${className}`);
+    expect(pageCSS()).toContain('color:red');
   });
 
   it('replaces & with scoped class in nested selectors', () => {
@@ -35,8 +35,7 @@ describe('css tagged template', () => {
         color: blue;
       }
     `;
-    const styleEl = document.querySelector('style[data-veloz-css]');
-    expect(styleEl!.textContent).toContain(`.${className}:hover`);
+    expect(pageCSS()).toContain(`.${className}:hover`);
   });
 
   it('supports interpolated values', () => {
@@ -60,7 +59,6 @@ describe('css tagged template', () => {
         color: green;
       }
     `;
-    const styleEl = document.querySelector('style[data-veloz-css]');
-    expect(styleEl!.textContent).toContain(`.${className} .child`);
+    expect(pageCSS()).toContain(`.${className} .child`);
   });
 });

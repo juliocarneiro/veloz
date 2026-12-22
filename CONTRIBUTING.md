@@ -64,7 +64,7 @@ The workflow publishes every package whose version is not on npm yet. It packs w
 - `pnpm-workspace.yaml` sets `minimumReleaseAge` (7 days): a version newer than that is never installed. Hijacked releases are usually pulled within hours.
 - Only packages listed in `onlyBuiltDependencies` may run install scripts.
 - GitHub Actions are pinned to commit SHAs; Dependabot updates them with the same 7-day cooldown.
-- Building needs Node 22.18 or newer (tsup 9); the published packages still run on Node 20.
+- Building and testing need Node 22.22.2 or newer (tsup 9, jsdom 31); the published packages still run on Node 20.
 - The published packages have no third-party runtime dependencies. Keep it that way.
 
 ## License

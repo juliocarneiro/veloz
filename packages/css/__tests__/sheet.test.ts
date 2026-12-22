@@ -1,5 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { insertCSS, hasStyle, clearStyles } from '../src/sheet';
+import { pageCSS } from './page-css';
 
 describe('sheet', () => {
   beforeEach(() => {
@@ -28,10 +29,25 @@ describe('sheet', () => {
     expect(hasStyle('c-2')).toBe(false);
   });
 
-  it('injects CSS into the DOM via fallback style tag', () => {
+  it('injects CSS through an adopted stylesheet', () => {
     insertCSS('dom-1', '.dom-1{color:green}');
-    const styleEl = document.querySelector('style[data-veloz-css]');
-    expect(styleEl).toBeTruthy();
-    expect(styleEl!.textContent).toContain('.dom-1');
+    expect(document.adoptedStyleSheets.length).toBeGreaterThan(0);
+    expect(document.querySelector('style[data-veloz-css]')).toBeNull();
+    expect(pageCSS()).toContain('.dom-1');
+  });
+
+  it('falls back to a style tag without constructable stylesheets', async () => {
+    vi.stubGlobal('CSSStyleSheet', undefined);
+    vi.resetModules();
+    try {
+      const fresh = await import('../src/sheet');
+      fresh.insertCSS('dom-2', '.dom-2{color:green}');
+      const styleEl = document.querySelector('style[data-veloz-css]');
+      expect(styleEl).toBeTruthy();
+      expect(styleEl!.textContent).toContain('.dom-2');
+    } finally {
+      vi.unstubAllGlobals();
+      document.querySelector('style[data-veloz-css]')?.remove();
+    }
   });
 });
