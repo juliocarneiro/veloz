@@ -64,7 +64,7 @@ export default defineConfig({ plugins: [veloz()] });
 { "jsx": "react-jsx", "jsxImportSource": "@velozjs/dom" }
 ```
 
-Requisitos: Node 20+, Vite 5 ou mais novo (inclusive o Vite 8), TypeScript 5.1+ se você usa TypeScript.
+Requisitos: Node 20+, Vite 6.4.6+, 7.3.8+ ou 8.3.7+, TypeScript 5.1+ se você usa TypeScript.
 
 ```tsx
 // src/main.tsx
@@ -251,8 +251,8 @@ export function render(url: string) {
 // servidor: coloque o resultado no seu HTML
 const { html, css } = render(req.url);
 res.end(template
-  .replace('<!--ssr-css-->', `<style data-veloz-css>${css}</style>`)
-  .replace('<!--ssr-outlet-->', html));
+  .replace('<!--ssr-css-->', () => `<style data-veloz-css>${css}</style>`)
+  .replace('<!--ssr-outlet-->', () => html));
 ```
 
 ```tsx
@@ -273,8 +273,8 @@ import { renderToStringAsync } from '@velozjs/ssr';
 
 const { html, css, script } = await renderToStringAsync(() => <App url={req.url} />, { timeout: 5000 });
 res.end(template
-  .replace('<!--ssr-css-->', `<style data-veloz-css>${css}</style>`)
-  .replace('<!--ssr-outlet-->', html + script)); // o script precisa rodar antes da entrada do cliente
+  .replace('<!--ssr-css-->', () => `<style data-veloz-css>${css}</style>`)
+  .replace('<!--ssr-outlet-->', () => html + script)); // o script precisa rodar antes da entrada do cliente
 ```
 
 Ele renderiza, espera as buscas pendentes e renderiza de novo com os valores (repetindo quando uma requisição depende de outra). O `script` entrega os valores ao `hydrate()`, que inicia cada recurso com eles em vez de buscar. Os valores precisam ser serializáveis em JSON; cargas que falharam são enviadas com a mensagem de erro. Opções: `timeout` (ms), `maxPasses` (padrão 10) e `nonce` para CSP.
